@@ -1,0 +1,66 @@
+01_data_quality_audit
+sql-- Data Quality Audit: Identifying and removing duplicate records
+
+WITH deduplicated AS (
+    SELECT *,
+        ROW_NUMBER() OVER (
+            PARTITION BY name, gender, blood_type, medical_condition,
+                         hospital, doctor, insurance_provider
+            ORDER BY age DESC
+        ) AS row_num
+    FROM Healthcare_raw
+)
+SELECT * FROM deduplicated
+WHERE row_num = 1;
+
+
+02_admission_volume
+sql-- Monthly admission volume by medical condition
+
+SELECT 
+  medical_condition,
+  TO_CHAR(date_of_admission, 'YYYY-MM') AS admission_month,
+  COUNT(*) AS total_admissions
+FROM Healthcare_clean
+GROUP BY medical_condition, admission_month
+ORDER BY admission_month, total_admissions DESC;
+
+03_length_of_stay
+sql-- Length of Stay calculation per patient
+
+SELECT 
+  name,
+  admission_type,
+  medical_condition,
+  date_of_admission,
+  discharge_date,
+  (discharge_date - date_of_admission) AS length_of_stay,
+  billing_amount
+FROM Healthcare_clean;
+
+04_avg_los_by_admission
+sql-- Average Length of Stay and billing by admission type
+
+SELECT 
+  admission_type,
+  ROUND(AVG(discharge_date - date_of_admission), 2) AS avg_los,
+  COUNT(*) AS total_patients,
+  ROUND(AVG(billing_amount), 2) AS avg_billing
+FROM Healthcare_clean
+GROUP BY admission_type
+ORDER BY avg_los DESC;
+
+05_billing_analysis
+sql-- Billing analysis by medical condition and insurance provider
+
+SELECT 
+  medical_condition,
+  insurance_provider,
+  COUNT(*) AS patient_count,
+  ROUND(AVG(billing_amount), 2) AS avg_bill,
+  ROUND(MIN(billing_amount), 2) AS min_bill,
+  ROUND(MAX(billing_amount), 2) AS max_bill,
+  ROUND(SUM(billing_amount), 2) AS total_revenue
+FROM Healthcare_clean
+GROUP BY medical_condition, insurance_provider
+ORDER BY total_revenue DESC;
